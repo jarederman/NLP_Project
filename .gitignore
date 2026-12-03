@@ -38,4 +38,5 @@ data/real_system_ewtdev/
 data/real_system_ewtdev_nl/
 data/real_system_linesx/
 results/a11/evidence/
+results/a14/item_scores.npz
 .tmp_review_scope.txt

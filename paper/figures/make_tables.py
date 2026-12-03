@@ -3,7 +3,8 @@
     python3 paper/figures/make_tables.py        # writes paper/tables/*.tex
 
 Sources: results/a13/classic.json (all nine baselines + ours: agreement, ranking, paired differences, sensitivity),
-results/a13/report.json (rankings of the amendment-13 baselines, documents per perturbation type).
+results/a13/report.json (rankings of the amendment-13 baselines, documents per perturbation type), results/a14/report.json
+(flagging poor outputs, review thresholds, risk-coverage, calibration; also the main-text Table "flag").
 
 Bold marks the best value of a column and every value close to it: within RHO_TOL for correlations and pairwise
 accuracies, within RATE_TOL for detection rates. Detection rates are compared among the flat-text evaluators only
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "paper/tables"
 CLASSIC = json.loads((ROOT / "results/a13/classic.json").read_text())["corpora"]
 REPORT = json.loads((ROOT / "results/a13/report.json").read_text())["corpora"]
+QE = json.loads((ROOT / "results/a14/report.json").read_text())
 RHO_TOL, RATE_TOL = 0.01, 0.02
 
 CORPORA = {"gum": "GUM (D)", "gentle": "GENTLE (R)", "lines": "LinES test (R)", "ewt": "EWT test (R)",
@@ -165,6 +167,143 @@ def sensitivity(corpus: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ------------------------------------------------------------------ amendment 14: flagging poor outputs
+QE_COLS = ["ewtdev", "ewt", "gentle", "lines", "linesx", "gum"]
+QE_LABEL = {"gum": "GUM (D)", "gentle": "GENTLE (R)", "lines": "LinES test (R)", "ewt": "EWT test (R)",
+            "ewtdev": "EWT dev (T)", "linesx": "LinES tr+dev (T)"}
+QE_SIGNALS = [("Punctuation rule", "B1 punctuation rule"), ("Length prior", "B2 length prior"),
+              ("Masked LM (PuncEv)", "B3 masked LM (PuncEv)"), ("Likelihood ratio only", "LR-only (likelihood ratio)"),
+              ("GPT-2 perplexity", "B8 GPT-2 perplexity"), ("Entropy", "$-$entropy"),
+              ("Entropy (contested)", "$-$entropy (contested gaps)"), ("Margin", "margin"),
+              ("DocAgree", "B7 DocAgree"), ("Consensus M0", "B6 consensus"), ("Dawid-Skene", "B9 Dawid--Skene"),
+              ("SaT-12l-sm output as reference", "B4 SaT-12l-sm as reference"),
+              ("SaT-12l-sm probabilities", "B5 SaT-12l-sm probabilities"), ("Ours", "Ours")]
+MAIN_FLAG = [("Masked LM (PuncEv)", "B3 masked LM"), ("Likelihood ratio only", "LR-only"), ("GPT-2 perplexity", "B8 GPT-2"),
+             ("Entropy", "$-$entropy"), ("Margin", "margin"), ("Consensus M0", "B6 consensus"),
+             ("Dawid-Skene", "B9 Dawid--Skene"), ("SaT-12l-sm output as reference", "B4 SaT as ref."),
+             ("SaT-12l-sm probabilities", "B5 SaT prob."), ("Ours", "Ours")]
+
+
+def qe_cell(name: str, scen: str = "flat") -> dict:
+    return QE["corpora"][name][scen]
+
+
+def flag_main() -> str:
+    """Main-text table body: AUROC of finding the worst quarter, flat text, held-out corpora."""
+    cols = ["ewtdev", "linesx", "gentle", "ewt", "lines"]
+    vals = {k: [qe_cell(c)["e23"][k]["auroc"][0] for c in cols] for k, _ in MAIN_FLAG}
+    best = [near_best([vals[k][j] for k, _ in MAIN_FLAG], RHO_TOL) for j in range(len(cols))]
+    lines = ["\\begin{tabular}{@{}lccccc@{}}", "\\toprule",
+             " & EWT dev & LinES & GENTLE & EWT test & LinES \\\\",
+             "Signal & (T) & tr+dev (T) & (R) & (R) & test (R) \\\\", "\\midrule"]
+    for i, (k, lab) in enumerate(MAIN_FLAG):
+        if k == "Ours":
+            lines.append("\\midrule")
+        lines.append(f"{lab} & " + " & ".join(bold_if(num(vals[k][j]), best[j][i]) for j in range(len(cols))) + " \\\\")
+    p10 = [qe_cell(c)["e23"]["Ours"]["p@10"][0] for c in cols]
+    base = [qe_cell(c)["base_rate"] for c in cols]
+    lines += ["\\midrule", "Ours: precision@10\\% & " + " & ".join(f"{p:.2f}" for p in p10) + " \\\\",
+              "Share of poor items & " + " & ".join(f"{b:.2f}" for b in base) + " \\\\", "\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def flag_full(scen: str) -> str:
+    cols = [c for c in QE_COLS if scen in QE["corpora"][c]]
+    present = [(k, lab) for k, lab in QE_SIGNALS]
+    au = {k: [qe_cell(c, scen)["e23"][k]["auroc"] for c in cols] for k, _ in present}
+    ap = {k: [qe_cell(c, scen)["e23"][k]["auprc"][0] for c in cols] for k, _ in present}
+    p10 = {k: [qe_cell(c, scen)["e23"][k]["p@10"][0] for c in cols] for k, _ in present}
+    bau = [near_best([au[k][j][0] for k, _ in present], RHO_TOL) for j in range(len(cols))]
+    bap = [near_best([ap[k][j] for k, _ in present], RHO_TOL) for j in range(len(cols))]
+    bp = [near_best([p10[k][j] for k, _ in present], RATE_TOL) for j in range(len(cols))]
+    lines = ["\\begin{tabular}{l" + "c" * len(cols) + "}", "\\toprule",
+             "Signal & " + " & ".join(QE_LABEL[c] for c in cols) + " \\\\", "\\midrule"]
+    for i, (k, lab) in enumerate(present):
+        cells = []
+        for j in range(len(cols)):
+            a = au[k][j]
+            cells.append(f"\\shortstack{{{bold_if(num(a[0]), bau[j][i])} / {bold_if(num(ap[k][j]), bap[j][i])} / "
+                         f"{bold_if(num(p10[k][j], digits=2), bp[j][i])}\\\\{{\\tiny[{num(a[1])}, {num(a[2])}]}}}}")
+        lines.append(f"{lab} & " + " & ".join(cells) + " \\\\[2pt]")
+    rnd = [f"0.500 / {num(qe_cell(c, scen)['base_rate'])} / {qe_cell(c, scen)['base_rate']:.2f}" for c in cols]
+    lines += ["\\midrule", "Random & " + " & ".join(rnd) + " \\\\", "\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def folds_table() -> str:
+    cols = [c for c in QE_COLS if c not in ("lines", "linesx")]
+    rows = [(k, lab) for k, lab in QE_SIGNALS] + [("Random", "Random")]
+    mean = {k: [qe_cell(c)["e1"][k]["mean"] for c in cols] for k, _ in rows}
+    best = [near_best([mean[k][j] for k, _ in rows if k != "Random"], RHO_TOL) + [False] for j in range(len(cols))]
+    lines = ["\\begin{tabular}{l" + "c" * len(cols) + "}", "\\toprule",
+             "Signal & " + " & ".join(f"{QE_LABEL[c]} ({qe_cell(c)['e1']['Random']['n_folds']})" for c in cols) + " \\\\",
+             "\\midrule"]
+    for i, (k, lab) in enumerate(rows):
+        cells = [f"{bold_if(num(mean[k][j], digits=2), best[j][i])} $\\pm$ {num(qe_cell(c)['e1'][k]['sd'], digits=2)}"
+                 for j, c in enumerate(cols)]
+        lines.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+REVIEW_ROWS = [("Ours", "Ours"), ("SaT-12l-sm probabilities", "B5 SaT prob."), ("SaT-12l-sm output as reference", "B4 SaT as ref."),
+               ("Consensus M0", "B6 consensus"), ("Dawid-Skene", "B9 Dawid--Skene"), ("Likelihood ratio only", "LR-only"),
+               ("Masked LM (PuncEv)", "B3 masked LM")]
+
+
+def review_table() -> str:
+    blocks = [("gum/flat", "GUM $\\to$", ["ewtdev", "ewt", "gentle", "lines", "linesx"]), ("ewtdev/flat", "EWT dev $\\to$", ["ewt"])]
+    cols = [(key, t, f"{head} {QE_LABEL[t].split(' (')[0]}") for key, head, ts in blocks for t in ts]
+    lines = ["\\begin{tabular}{l" + "c" * len(cols) + "}", "\\toprule",
+             "Signal & " + " & ".join(h for _, _, h in cols) + " \\\\",
+             "Poor items & " + " & ".join(f"{QE['e5'][k]['tests'][t]['0.8']['Ours']['base_rate']:.2f}" for k, t, _ in cols) + " \\\\",
+             "\\midrule"]
+    for k, lab in REVIEW_ROWS:
+        cells = []
+        for key, t, _ in cols:
+            v8, v9 = QE["e5"][key]["tests"][t]["0.8"][k], QE["e5"][key]["tests"][t]["0.9"][k]
+            cells.append(f"{v8['review_share']:.2f} $\\to$ {v8['recall']:.2f} \\;/\\; {v9['review_share']:.2f} $\\to$ {v9['recall']:.2f}")
+        lines.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def riskcov_table() -> str:
+    cols = QE_COLS
+    conf = [("Margin", "margin"), ("Entropy", "$-$entropy"), ("Entropy (contested)", "$-$entropy (contested)")]
+    lines = ["\\begin{tabular}{l" + "c" * len(cols) + "}", "\\toprule",
+             "Confidence & " + " & ".join(QE_LABEL[c] for c in cols) + " \\\\", "\\midrule",
+             "Full coverage (risk) & " + " & ".join(num(qe_cell(c)["e4"]["Random"]["risk"][-1]) for c in cols) + " \\\\"]
+    for k, lab in conf:
+        lines.append(f"{lab} & " + " & ".join(ci_cell(qe_cell(c)["e4"][k]["aurc_minus_full"], sign=True) for c in cols) + " \\\\[2pt]")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+CAL_ROWS = [("Punctuation rule", "B1 punctuation rule"), ("Masked LM (PuncEv)", "B3 masked LM"),
+            ("Likelihood ratio only", "LR-only"), ("Consensus M0", "B6 consensus"), ("Dawid-Skene", "B9 Dawid--Skene"),
+            ("SaT-12l-sm output as reference", "B4 SaT as ref."), ("SaT-12l-sm probabilities", "B5 SaT prob."),
+            ("Ours", "Ours")]
+
+
+def calib_table() -> str:
+    cols = QE_COLS
+    gap = {"Ours": "Ours", "SaT-12l-sm probabilities": "SaT-12l-sm probabilities", "Masked LM (PuncEv)": "Masked LM (PuncEv)",
+           "Likelihood ratio only": "Likelihood ratio only"}
+    lines = ["\\begin{tabular}{l" + "c" * len(cols) + "}", "\\toprule",
+             "Score & " + " & ".join(QE_LABEL[c] for c in cols) + " \\\\", "\\midrule",
+             "\\multicolumn{" + str(len(cols) + 1) + "}{l}{\\emph{Item level: ECE of score vs.\\ true F1 (bin monotonicity $\\rho$)}} \\\\"]
+    for k, lab in CAL_ROWS:
+        lines.append(f"{lab} & " + " & ".join(f"{qe_cell(c)['e6_items'][k]['ece']:.3f} ({qe_cell(c)['e6_items'][k]['monotonic_rho']:.2f})"
+                                             for c in cols) + " \\\\")
+    lines += ["\\midrule", "\\multicolumn{" + str(len(cols) + 1) + "}{l}{\\emph{Gap level: ECE of boundary probabilities}} \\\\"]
+    for k, lab in [("Masked LM (PuncEv)", "B3 masked LM"), ("Likelihood ratio only", "LR-only"),
+                   ("SaT-12l-sm probabilities", "B5 SaT prob."), ("Ours", "Ours")]:
+        lines.append(f"{lab} & " + " & ".join(f"{QE['e6_gaps'][c][gap[k]]['ece']:.4f}" for c in cols) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
     write("c_agreement_flat.tex", agreement("flat"))
     write("c_agreement_layout.tex", agreement("nl"))
@@ -174,4 +313,11 @@ if __name__ == "__main__":
     write("c_diffs_layout.tex", diffs("nl"))
     for c in ("gum", "gentle", "ewtdev", "linesx"):
         write(f"d_sensitivity_{c}.tex", sensitivity(c))
+    write("flag_main.tex", flag_main())
+    write("i_flag_flat.tex", flag_full("flat"))
+    write("i_flag_layout.tex", flag_full("nl"))
+    write("i_folds.tex", folds_table())
+    write("i_review.tex", review_table())
+    write("i_riskcov.tex", riskcov_table())
+    write("i_calib.tex", calib_table())
     print("\n".join(sorted(p.name for p in OUT.glob("*.tex"))))

@@ -1,10 +1,12 @@
-"""Figures of the paper (F1 overview, F2 worked example, F3 score vs. true F1). Run from the project root:
+"""Figures of the paper (F1 overview, F2 worked example, F3 score vs. true F1, F4 flagging poor outputs). Run from the
+project root:
 
     .venv/bin/python paper/figures/make_figures.py
 
 F2 reads the frozen EWT-dev evidence of the final flat evaluator (amendment 12) and the gold of that split, which was
 materialized after the one-shot test; F3 recomputes the EWT-dev item scores of B5, consensus and ours with the
-amendment-13 code and checks them against results/a13. Nothing here feeds back into any method or score.
+amendment-13 code and checks them against results/a13; F4 reads results/a14 (ROC, risk-coverage, reliability bins).
+Nothing here feeds back into any method or score.
 """
 
 from __future__ import annotations
@@ -234,9 +236,59 @@ def figure_scatter() -> dict:
     return rho
 
 
+# ------------------------------------------------------------------ F4: flagging poor outputs (appendix)
+def figure_flagging(corpus: str = "ewtdev") -> None:
+    curves = np.load(ROOT / "results/a14/curves.npz")
+    report = json.loads((ROOT / "results/a14/report.json").read_text())["corpora"][corpus]["flat"]
+    fig, axes = plt.subplots(1, 3, figsize=(6.3, 2.05))
+    roc = [("Ours", "Ours", ACCENT, "-"), ("SaT-12l-sm probabilities", "B5 SaT prob.", "#b8860b", "-"),
+           ("Consensus M0", "B6 consensus", WARN, "-"), ("Likelihood ratio only", "LR-only", GOLD, "--"),
+           ("Entropy", "$-$entropy", MUTED, "--"), ("Margin", "margin", "#7b4fa0", ":")]
+    ax = axes[0]
+    ax.plot([0, 1], [0, 1], color="#cccccc", lw=0.6)
+    for key, label, color, ls in roc:
+        fpr, tpr = curves[f"{corpus}__flat__roc__{key}"]
+        auc = report["e23"][key]["auroc"][0]
+        ax.plot(fpr, tpr, color=color, ls=ls, lw=1.0, label=f"{label} ({auc:.2f})")
+    ax.set(xlabel="false positive rate", ylabel="true positive rate", xlim=(0, 1), ylim=(0, 1.01))
+    ax.set_title("(a) ROC: finding the worst quarter", fontsize=8)
+    ax.legend(fontsize=5.6, frameon=False, loc="lower right", handlelength=1.6)
+    ax = axes[1]
+    cov = np.arange(1, 11) / 10
+    for key, label, color, ls in [("Margin", "margin", "#7b4fa0", ":"), ("Entropy", "$-$entropy", MUTED, "--"),
+                                  ("Entropy (contested)", "$-$entropy (contested)", GOLD, "--"),
+                                  ("Random", "random", "#bbbbbb", "-")]:
+        ax.plot(cov, curves[f"{corpus}__flat__rc__{key}"], color=color, ls=ls, lw=1.0, marker="o", ms=1.8, label=label)
+    ax.set(xlabel="coverage (share of documents kept)", ylabel="risk (1 $-$ pairwise acc.)", xlim=(0.05, 1.02))
+    ax.set_title("(b) risk--coverage of our ranking", fontsize=8)
+    ax.legend(fontsize=5.6, frameon=False, loc="upper right")
+    ax = axes[2]
+    ax.plot([0, 1], [0, 1], color="#cccccc", lw=0.6)
+    for key, label, color in [("Ours", "Ours", ACCENT), ("SaT-12l-sm probabilities", "B5 SaT prob.", "#b8860b"),
+                              ("Consensus M0", "B6 consensus", WARN)]:
+        bins = np.array(report["e6_items"][key]["bins"])
+        ece = report["e6_items"][key]["ece"]
+        ax.plot(bins[:, 1], bins[:, 2], color=color, lw=1.0, marker="o", ms=2.0, label=f"{label} (ECE {ece:.3f})")
+    ax.set(xlabel="mean score in bin", ylabel="mean true F1 in bin", xlim=(0, 1.02), ylim=(0, 1.02))
+    ax.set_title("(c) reliability (10 equal-mass bins)", fontsize=8)
+    ax.legend(fontsize=5.6, frameon=False, loc="lower right")
+    for ax in axes:
+        ax.tick_params(labelsize=6.5)
+        ax.xaxis.label.set_size(7)
+        ax.yaxis.label.set_size(7)
+    fig.tight_layout(w_pad=1.0)
+    fig.savefig(OUT / "f4_flagging.pdf")
+    fig.savefig(OUT / "f4_flagging.png", dpi=220)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["f4"]:
+        figure_flagging()
+        sys.exit(0)
     figure_overview()
     info = figure_example()
     (OUT / "f2_example.json").write_text(json.dumps(info, indent=1))
     print(json.dumps(info, indent=1))
     print("F3 rho:", figure_scatter())
+    figure_flagging()

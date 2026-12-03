@@ -1,6 +1,6 @@
 % ====================================================================================================
 % SECTION 4  EVALUATING AN EVALUATOR  (budget ~1.2 pages)
-%   4.1 data and input conditions (Table 2) | 4.2 baselines B1-B9 | 4.3 three views V1-V3 (Eq. 6-7)
+%   4.1 data and input conditions (Table 2) | 4.2 baselines B1-B9 | 4.3 four views V1-V4 (Eq. 6-7)
 %   4.4 protocol and status letters D / T / R / P
 % ====================================================================================================
 
@@ -60,10 +60,15 @@ majority vote of the other three segmenters. \textbf{B7} DocAgree: the mean pair
 measures only how hard a document is (constant within a document). \textbf{B8} GPT-2 \citep{radford-etal-2019-language}
 perplexity: mean token log-likelihood of the text written one sentence per line. \textbf{B9} Dawid--Skene EM over the four
 segmenters' votes \citep{dawid-skene-1979-maximum}, leave-one-out posterior of the other three systems, with our scoring.
+For V4 we add three cheap signals that need no new model. \emph{LR-only}: the probe's insertion likelihood ratios alone
+(12 features, logistic regression fitted on GUM, scored with $\Qt$), which separates the ratio from the plain masked-LM
+probability of B3. \emph{Entropy}: the mean binary entropy of our boundary probabilities over a document's gaps.
+\emph{Margin}: the difference between the best and the second-best candidate's score in a document. The last two are
+document-level confidence measures, identical for the four items of a document.
 In the layout condition the baselines also see the paragraph breaks. All learned parts (B2, B5, B9) are fitted on GUM
 or on the evaluated system outputs only. Note that SaT-12l-sm was trained on GUM train.
 
-\subsection{Three views}
+\subsection{Four views}
 \label{sec:views}
 \paragraph{V1: agreement with true quality.} Our primary criterion is the Spearman correlation over \emph{all} items
 of a corpus,
@@ -94,16 +99,24 @@ sanity check of the procedure (no directional bias, correct handling of ties), n
 quality. An error type counts as detected when the 95\% CI of $D_t$ lies above 0.5. V3 is needed because V1 can be high
 without any sensitivity: DocAgree reacts to no error at all, yet reaches $\rho = 0.51$--$0.77$.
 
+\paragraph{V4: flagging poor outputs.} A score is often used to pick out the outputs that need attention rather than to
+rank all of them. We call an item \emph{poor} if its true F1 lies in the bottom quarter of its corpus and measure how
+well a low score finds poor items: AUROC (the probability that a random poor item scores below a random other item; ties
+count $\frac12$), AUPRC, and precision among the 10\% lowest-scored items. To simulate human review, we fix a quality bar
+(the 25th percentile of true F1 on GUM) and the score threshold that sends 80\% of GUM's poor items to review, apply both
+unchanged to the held-out corpora, and report the share of items sent to review and the share of poor items caught.
+Risk--coverage curves for selective use and calibration are in App.~\ref{app:qe}.
+
 \subsection{Protocol and status of the numbers}
 \label{sec:protocol}
 Scores are written to disk before gold is loaded (gold isolation). All method decisions were made on GUM by
 leave-one-genre-out cross-fitting, with selection rules written down before the results were computed; the
-protocol was amended 13 times, always before the affected numbers existed (App.~\ref{app:protocol}). Confidence intervals
+protocol was amended 14 times, always before the affected numbers existed (App.~\ref{app:protocol}). Confidence intervals
 come from a genre-stratified document bootstrap \citep{efron-tibshirani-1993-introduction} with 1000 resamples; paired
 differences use the same resamples. For the final evaluator, GUM numbers are development (D); GENTLE, LinES test and EWT
 test are re-used tests (R); EWT dev and LinES train+dev are pre-registered one-shot tests (T), with the primary hypothesis
 that the final evaluator beats consensus in the layout condition. \textbf{All baseline numbers, comparisons with
-baselines and the sensitivity test are post hoc (P)}: computed after the one-shot test, without changing the final
+baselines, the sensitivity test and the flagging analysis (V4) are post hoc (P)}: computed after the one-shot test, without changing the final
 evaluator; baselines are fixed or fitted on GUM only.\footnote{Scores are rounded to $10^{-10}$ before ranking so that
 identical segmentations get identical ranks. On GUM, the fused model is fitted leave-one-genre-out but its learned base
 features (probe, tagger, $n$-gram) are not nested; refitting the probe and $n$-gram features nested changes the final

@@ -1,0 +1,21 @@
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & EWT dev & LinES & GENTLE & EWT test & LinES \\
+Signal & (T) & tr+dev (T) & (R) & (R) & test (R) \\
+\midrule
+B3 masked LM & 0.730 & 0.668 & 0.770 & 0.762 & 0.905 \\
+LR-only & 0.736 & 0.727 & 0.772 & 0.752 & 0.889 \\
+B8 GPT-2 & 0.613 & 0.475 & 0.563 & 0.593 & 0.140 \\
+$-$entropy & 0.700 & 0.702 & 0.823 & 0.711 & 0.813 \\
+margin & 0.322 & 0.459 & 0.182 & 0.315 & 0.171 \\
+B6 consensus & 0.825 & 0.768 & 0.866 & 0.841 & 0.955 \\
+B9 Dawid--Skene & 0.788 & 0.772 & 0.877 & 0.833 & 0.959 \\
+B4 SaT as ref. & 0.878 & 0.807 & 0.944 & \textbf{0.882} & 0.979 \\
+B5 SaT prob. & 0.873 & \textbf{0.827} & \textbf{0.967} & \textbf{0.876} & \textbf{0.988} \\
+\midrule
+Ours & \textbf{0.894} & 0.782 & 0.956 & \textbf{0.882} & \textbf{0.996} \\
+\midrule
+Ours: precision@10\% & 0.90 & 0.71 & 0.90 & 0.99 & 1.00 \\
+Share of poor items & 0.28 & 0.25 & 0.25 & 0.32 & 0.25 \\
+\bottomrule
+\end{tabular}

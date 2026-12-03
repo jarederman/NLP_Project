@@ -32,8 +32,9 @@ probabilities, a score that is comparable across documents and well defined for 
 
 \begin{description}
   \setlength\itemsep{0pt}
-  \item[RQ1] Can a reference-free score rank real segmentation outputs by their true quality on held-out data,
-  and how does it compare with the evaluators a practitioner would naturally try? (\S\ref{sec:rq1})
+  \item[RQ1] Can a reference-free score rank real segmentation outputs by their true quality on held-out data and flag
+  the poor ones,
+  and how does it compare with the evaluators a practitioner would naturally try? (\S\ref{sec:rq1}--\ref{sec:flag})
   \item[RQ2] Which segmentation errors does it notice, and what limits its reliability?
   (\S\ref{sec:rq2a}--\ref{sec:rq2b})
 \end{description}
@@ -45,13 +46,14 @@ probabilities, a score that is comparable across documents and well defined for 
   probabilistic boundary evidence---rules, a Kneser--Ney trigram model, a maximum-entropy probe on frozen BERT, zero-shot
   SaT and a fine-tuned boundary tagger---and scores an existing segmentation by normalized Soft F1 with a document-end
   correction.
-  \item \textbf{Evaluation design} (\S\ref{sec:eval}): three views---agreement with true quality, the ranking of
-  segmenters, and sensitivity to specific error types with a quality-neutral control---against nine baselines (rules,
+  \item \textbf{Evaluation design} (\S\ref{sec:eval}): four views---agreement with true quality, the ranking of
+  segmenters, sensitivity to specific error types with a quality-neutral control, and flagging of poor outputs---against nine baselines (rules,
   language models, a strong segmenter used as pseudo-reference or as evidence, multi-system consensus); gold isolation and
   pre-registered one-shot tests of the final evaluator on new held-out splits.
   \item \textbf{Findings} (\S\ref{sec:results}): on the fresh EWT dev split the evaluator reaches Spearman $\rho = 0.797$,
   $+0.141$ [$+0.075$, $+0.213$] over system consensus (0.851 given paragraph structure), on par with the strongest
-  supervised segmenter plugged into the same scoring ($+0.035$, n.s.). Error injection shows complementary blind spots
+  supervised segmenter plugged into the same scoring ($+0.035$, n.s.). It flags the worst quarter of outputs with AUROC
+0.89, and a review threshold set on GUM transfers to web text. Error injection shows complementary blind spots
   and the limits of transfer across annotation conventions.
 \end{enumerate}
 

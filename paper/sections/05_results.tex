@@ -1,6 +1,7 @@
 % ====================================================================================================
 % SECTION 5  RESULTS  (budget ~2.8 pages)
-%   5.1 RQ1 agreement (Table 3, Figure 3) | 5.2 RQ2a error sensitivity (Table 4) | 5.3 RQ2b what limits reliability
+%   5.1 RQ1 agreement (Table 3, Figure 3) | 5.2 RQ1b flagging poor outputs (Table 4) | 5.3 RQ2a error sensitivity
+%   (Table 5) | 5.4 RQ2b what limits reliability
 % ====================================================================================================
 
 \section{Results}
@@ -78,7 +79,51 @@ ours 0.53, B5 0.67, consensus 0.60), while the document-level $\tau$ favors ours
 SaT-based evaluators slightly overrate the SaT candidate (rank residual $+0.02$ to $+0.03$), a mild form of the
 same-family bias of \citet{deutsch-etal-2022-limitations} (App.~\ref{app:agreement}).
 
-Spearman correlation tells how well a score tracks quality overall. Which errors does it actually notice?
+Correlation summarizes the whole ranking. Can the same score tell a user which outputs to look at?
+
+\subsection{RQ1b: Can the score flag poor outputs?}
+\label{sec:flag}
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \fitbox{\input{tables/flag_main.tex}}
+  \caption{V4 on flat text: AUROC for finding the poor items (bottom quarter of true F1; random $= 0.50$).
+  \textbf{Bold}: best in the column and values within 0.01 of it. Last rows: precision of ours among the 10\% lowest-scored
+  items, and the share of poor items (the precision of random flagging). AUPRC, CIs, GUM and the layout condition in
+  App.~\ref{app:qe}.}
+  \label{tab:flag}
+\end{table}
+
+Table~\ref{tab:flag} shows how well each signal finds the poor quarter of the items. Our score reaches AUROC 0.89 on EWT
+dev and 0.88--0.996 on the re-used tests; among the 10\% lowest-scored items, 90--100\% are poor on EWT and GENTLE (random:
+25--32\%). It is above consensus on every split (EWT dev $+0.069$ [$+0.025$, $+0.114$]) and on par with SaT
+probabilities (EWT dev $+0.020$ [$-0.011$, $+0.055$]); LinES train+dev is again the weak spot (0.78).
+
+\paragraph{A review threshold transfers to web text.} The threshold that sends 80\% of GUM's poor items to review,
+applied unchanged to EWT test, sends 39\% of the items to review and catches 81\% of the poor ones (precision 0.87;
+reviewing a random 39\% catches 39\%). On EWT dev it sends 35\% and catches 79\%, and a threshold set on EWT dev gives
+36\% and 80\% on EWT test. It fails where conventions differ: on LinES only six items per split fall below the GUM bar,
+and it catches three and two of them. A 90\% target exposes a limit: about a tenth of the poor EWT items get a perfect
+score (37 of 352 on EWT dev), so a threshold set on EWT dev for 90\% recall sends everything to review.
+
+\paragraph{The ratio alone is not what helps.} The insertion likelihood ratios alone (LR-only) find poor items no better
+than the plain masked-LM probability (0.74 vs.\ 0.73 on EWT dev, 0.75 vs.\ 0.76 on EWT test), and GPT-2's
+log-likelihood, which has neither per-gap evidence nor normalization, is close to chance (0.61). The useful part is the
+fused, calibrated evidence with a normalized score, not the ratio form.
+
+\paragraph{Cheap confidence signals add little.} The entropy of our boundary probabilities is a weak quality signal
+(0.70 on EWT dev), and the margin works in reverse (0.32): a large gap between the best and second-best candidate marks a
+document in which some segmenter failed. Keeping only the documents on which entropy or margin signals confidence does
+not consistently lower the risk of our within-document ranking: entropy over contested gaps helps on GUM, GENTLE and
+LinES train+dev but hurts on EWT dev (App.~\ref{app:qe}). Adding entropy to our score in a logistic model fitted on GUM
+raises AUROC slightly on web text (EWT test $+0.021$ [$+0.008$, $+0.034$]) and nowhere else, so our score already
+carries most of the signal. As an F1 estimate it is roughly calibrated on held-out corpora (mean gap between bin-mean score
+and bin-mean true F1 0.03--0.07, bin means monotone except on LinES train+dev), but its lowest bins overestimate
+quality.
+
+Which errors, then, does the score actually notice?
 
 \subsection{RQ2a: Which errors does each evaluator notice?}
 \label{sec:rq2a}
