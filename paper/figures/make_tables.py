@@ -4,7 +4,8 @@
 
 Sources: results/a13/classic.json (all nine baselines + ours: agreement, ranking, paired differences, sensitivity),
 results/a13/report.json (rankings of the amendment-13 baselines, documents per perturbation type), results/a14/report.json
-(flagging poor outputs, review thresholds, risk-coverage, calibration; also the main-text Table "flag").
+(flagging poor outputs, review thresholds, risk-coverage, calibration; also the main-text Table "flag"),
+results/a15/report.json (SaT attribution: source ablations of the fusion and same-family bias; main-text Table "sat").
 
 Bold marks the best value of a column and every value close to it: within RHO_TOL for correlations and pairwise
 accuracies, within RATE_TOL for detection rates. Detection rates are compared among the flat-text evaluators only
@@ -303,6 +304,131 @@ def calib_table() -> str:
     lines += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(lines) + "\n"
 
+# ------------------------------------------------------------------ amendment 15: SaT attribution and family bias
+SAT = json.loads((ROOT / "results/a15/report.json").read_text()) if (ROOT / "results/a15/report.json").exists() else None
+SAT_B5, SAT_12, SAT_B6 = "B5 SaT-12l-sm probabilities", "SaT-12l probabilities", "B6 consensus"
+SAT_MAIN = [(SAT_B5, "B5 SaT-12l-sm prob."), (SAT_12, "SaT-12l prob.\\ (our source)"),
+            ("SaT + ModernBERT only", "Fused: SaT-12l + ModernBERT"), ("-SaT -ModernBERT", "Fused: probe + rules + $n$-gram"),
+            ("-SaT", "Ours without SaT-12l"), ("Full", "Ours (all sources)")]
+SAT_ALL = [("Full", "Ours (all sources)"), ("-SaT", "$-$ SaT-12l"), ("-ModernBERT", "$-$ ModernBERT"),
+           ("-SaT -ModernBERT", "$-$ SaT $-$ ModernBERT"), ("-Probe", "$-$ probe"), ("-Rules", "$-$ rules"),
+           ("-n-gram", "$-$ $n$-gram"), ("SaT + ModernBERT only", "only SaT + ModernBERT"),
+           ("SaT only", "only SaT (our training)"), (SAT_12, "SaT-12l prob."), (SAT_B5, "B5 SaT-12l-sm prob."),
+           (SAT_B6, "B6 consensus")]
+SAT_COLS = ["ewtdev", "linesx", "gentle", "ewt", "lines", "gum"]
+SYS_LABEL = [("sat", "SaT-3l-sm"), ("wtp", "WtP"), ("punkt", "Punkt"), ("stanza", "Stanza")]
+
+
+def sat_cell(name: str, scen: str = "flat") -> dict:
+    return SAT["corpora"][name][scen]
+
+
+def sat_main() -> str:
+    """Main-text table body: global Spearman of the ablations, held-out corpora, flat text + EWT dev with paragraphs."""
+    cols = [("ewtdev", "flat"), ("linesx", "flat"), ("gentle", "flat"), ("ewt", "flat"), ("lines", "flat"), ("ewtdev", "nl")]
+    vals = {k: [sat_cell(c, s)["subsets"]["all"]["rho"][k][0] for c, s in cols] for k, _ in SAT_MAIN}
+    best = [near_best([vals[k][j] for k, _ in SAT_MAIN], RHO_TOL) for j in range(len(cols))]
+    lines = ["\\begin{tabular}{@{}lcccccc@{}}", "\\toprule",
+             " & \\multicolumn{5}{c}{Flat text} & Paragraphs \\\\", "\\cmidrule(lr){2-6}\\cmidrule(l){7-7}",
+             "Evidence & EWT dev & LinES tr+dev & GENTLE & EWT test & LinES test & EWT dev \\\\", "\\midrule"]
+    for i, (k, lab) in enumerate(SAT_MAIN):
+        if k in ("SaT + ModernBERT only", "-SaT"):
+            lines.append("\\midrule")
+        lines.append(f"{lab} & " + " & ".join(bold_if(num(vals[k][j]), best[j][i]) for j in range(len(cols))) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def sat_ablation(scen: str) -> str:
+    """Every variant: global Spearman (CI) / within-document pairwise accuracy / AUROC for the poor quarter."""
+    cols = [c for c in SAT_COLS if scen in SAT["corpora"].get(c, {})]
+    rho = {k: [sat_cell(c, scen)["subsets"]["all"]["rho"][k] for c in cols] for k, _ in SAT_ALL}
+    pw = {k: [sat_cell(c, scen)["subsets"]["all"]["pairwise"][k][0] for c in cols] for k, _ in SAT_ALL}
+    au = {k: [sat_cell(c, scen)["auroc"][k][0] for c in cols] for k, _ in SAT_ALL}
+    br = [near_best([rho[k][j][0] for k, _ in SAT_ALL], RHO_TOL) for j in range(len(cols))]
+    bp = [near_best([pw[k][j] for k, _ in SAT_ALL], RHO_TOL) for j in range(len(cols))]
+    ba = [near_best([au[k][j] for k, _ in SAT_ALL], RHO_TOL) for j in range(len(cols))]
+    lines = header(cols)
+    for i, (k, lab) in enumerate(SAT_ALL):
+        if k == SAT_12:
+            lines.append("\\midrule")
+        cells = [f"\\shortstack{{{bold_if(num(rho[k][j][0]), br[j][i])} / {bold_if(num(pw[k][j]), bp[j][i])} / "
+                 f"{bold_if(num(au[k][j]), ba[j][i])}\\\\{{\\tiny[{num(rho[k][j][1])}, {num(rho[k][j][2])}]}}}}" for j in range(len(cols))]
+        lines.append(f"{lab} & " + " & ".join(cells) + " \\\\[2pt]")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+SAT_CONTRASTS = [("Full - -SaT", "Ours $-$ (ours $-$ SaT)"), ("-SaT - " + SAT_B5, "(Ours $-$ SaT) $-$ B5"),
+                 ("-SaT -ModernBERT - " + SAT_B5, "(Ours $-$ SaT $-$ MB) $-$ B5"), ("Full - " + SAT_B5, "Ours $-$ B5"),
+                 ("Full - SaT + ModernBERT only", "Ours $-$ (SaT + MB)"), ("SaT only - " + SAT_12, "SaT: our training $-$ Platt")]
+
+
+def sat_contrasts() -> str:
+    cols = [c for c in SAT_COLS if "flat" in SAT["corpora"].get(c, {})]
+    lines = header(cols, "Difference in $\\rho$")
+    for k, lab in SAT_CONTRASTS:
+        lines.append(f"{lab} & " + " & ".join(ci_cell(sat_cell(c)["subsets"]["all"]["contrasts"][k]["rho"], sign=True) for c in cols) + " \\\\[2pt]")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+SUB_ROWS = [("Full", "Ours"), ("-SaT", "Ours $-$ SaT"), ("-SaT -ModernBERT", "Ours $-$ SaT $-$ MB"), (SAT_12, "SaT-12l prob."),
+            (SAT_B5, "B5 SaT-12l-sm prob."), (SAT_B6, "B6 consensus")]
+
+
+def sat_subsets() -> str:
+    cols = [c for c in SAT_COLS if "flat" in SAT["corpora"].get(c, {})]
+    lines = header(cols)
+    for sub, title in (("all", "All four segmenters"), ("no SaT-3l-sm", "Without SaT-3l-sm (Punkt, Stanza, WtP)"),
+                       ("no SaT family", "Without the SaT family (Punkt, Stanza)")):
+        lines.append("\\multicolumn{" + str(len(cols) + 1) + "}{l}{\\emph{" + title + "}} \\\\")
+        vals = {k: [sat_cell(c)["subsets"][sub]["rho"][k][0] for c in cols] for k, _ in SUB_ROWS}
+        best = [near_best([vals[k][j] for k, _ in SUB_ROWS], RHO_TOL) for j in range(len(cols))]
+        for i, (k, lab) in enumerate(SUB_ROWS):
+            lines.append(f"\\quad {lab} & " + " & ".join(bold_if(num(vals[k][j]), best[j][i]) for j in range(len(cols))) + " \\\\")
+        d = [sat_cell(c)["subsets"][sub]["contrasts"]["Full - " + SAT_B5]["rho"] for c in cols]
+        lines.append("\\quad Ours $-$ B5 & " + " & ".join(ci_cell(v, sign=True) for v in d) + " \\\\[2pt]")
+        if sub != "no SaT family":
+            lines.append("\\midrule")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+FAM_ROWS = [("Full", "Ours"), ("-SaT", "Ours $-$ SaT"), ("-SaT -ModernBERT", "Ours $-$ SaT $-$ MB"), (SAT_12, "SaT-12l prob."),
+            (SAT_B5, "B5 SaT-12l-sm prob."), (SAT_B6, "B6 consensus")]
+FAM_GAP = [(SAT_12, "SaT-12l prob."), (SAT_B5, "B5 SaT-12l-sm prob."), ("Full", "Ours"), ("-SaT", "Ours $-$ SaT"),
+           ("-SaT -ModernBERT", "Ours $-$ SaT $-$ MB")]
+
+
+def sat_family(name: str) -> str:
+    """Family bias on one corpus (flat): item-level rank residual and undeserved wins, gap-level endorsement of
+    exclusive errors and shared errors, per segmenter."""
+    c = sat_cell(name)
+    n = len(SYS_LABEL)
+    lines = ["\\begin{tabular}{l" + "c" * n + "|" + "c" * n + "}", "\\toprule",
+             " & \\multicolumn{" + str(n) + "}{c|}{Rank residual ($>0$: overrated)} & \\multicolumn{" + str(n) +
+             "}{c}{Undeserved within-document wins} \\\\",
+             "Evaluator & " + " & ".join(lab for _, lab in SYS_LABEL) + " & " + " & ".join(lab for _, lab in SYS_LABEL) + " \\\\", "\\midrule"]
+    for k, lab in FAM_ROWS:
+        lines.append(f"{lab} & " + " & ".join(num(c["rank_residual"][k][s][0], sign=True) for s, _ in SYS_LABEL) + " & " +
+                     " & ".join(num(c["undeserved_wins"][k][s][0], digits=2) for s, _ in SYS_LABEL) + " \\\\")
+    lines.append("Ours $-$ (ours $-$ SaT) & " + " & ".join(ci_cell(c["rank_residual_full_minus_nosat"][s], sign=True) for s, _ in SYS_LABEL) +
+                 " & " + " & ".join(ci_cell(c["undeserved_full_minus_nosat"][s], sign=True) for s, _ in SYS_LABEL) + " \\\\[2pt]")
+    lines += ["\\midrule",
+              " & \\multicolumn{" + str(n) + "}{c|}{Endorsement of exclusive errors} & \\multicolumn{" + str(n) +
+              "}{c}{Share of the segmenter's errors the evidence makes too} \\\\",
+              "Evidence & " + " & ".join(f"{lab} ({c['exclusive_errors'][s]})" for s, lab in SYS_LABEL) + " & " +
+              " & ".join(f"{lab} ({c['error_sharing']['Full'][s]['errors']})" for s, lab in SYS_LABEL) + " \\\\", "\\midrule"]
+    for k, lab in FAM_GAP:
+        lines.append(f"{lab} & " + " & ".join(num(c["endorsement"][k][s][0], digits=2) for s, _ in SYS_LABEL) + " & " +
+                     " & ".join(num(c["error_sharing"][k][s]["shared"], digits=2) for s, _ in SYS_LABEL) + " \\\\")
+    lines.append("Ours $-$ (ours $-$ SaT) & " + " & ".join(ci_cell(c["endorsement_full_minus_nosat"][s], sign=True) for s, _ in SYS_LABEL) +
+                 " & " + " & ".join("" for _ in SYS_LABEL) + " \\\\[2pt]")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
 
 if __name__ == "__main__":
     write("c_agreement_flat.tex", agreement("flat"))
@@ -320,4 +446,11 @@ if __name__ == "__main__":
     write("i_review.tex", review_table())
     write("i_riskcov.tex", riskcov_table())
     write("i_calib.tex", calib_table())
+    if SAT is not None:
+        write("sat_main.tex", sat_main())
+        write("j_ablation_flat.tex", sat_ablation("flat"))
+        write("j_ablation_layout.tex", sat_ablation("nl"))
+        write("j_contrasts.tex", sat_contrasts())
+        write("j_subsets.tex", sat_subsets())
+        write("j_family_ewtdev.tex", sat_family("ewtdev"))
     print("\n".join(sorted(p.name for p in OUT.glob("*.tex"))))

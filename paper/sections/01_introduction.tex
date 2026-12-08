@@ -52,7 +52,9 @@ probabilities, a score that is comparable across documents and well defined for 
   pre-registered one-shot tests of the final evaluator on new held-out splits.
   \item \textbf{Findings} (\S\ref{sec:results}): on the fresh EWT dev split the evaluator reaches Spearman $\rho = 0.797$,
   $+0.141$ [$+0.075$, $+0.213$] over system consensus (0.851 given paragraph structure), on par with the strongest
-  supervised segmenter plugged into the same scoring ($+0.035$, n.s.). It flags the worst quarter of outputs with AUROC
+  supervised segmenter plugged into the same scoring ($+0.035$, n.s.). An ablation shows that on plain text this
+parity needs the zero-shot SaT source, although SaT alone reaches only 0.662, and that this source slightly favors
+same-family outputs. It flags the worst quarter of outputs with AUROC
 0.89, and a review threshold set on GUM transfers to web text. Error injection shows complementary blind spots
   and the limits of transfer across annotation conventions.
 \end{enumerate}

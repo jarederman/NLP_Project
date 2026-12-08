@@ -111,12 +111,12 @@ Risk--coverage curves for selective use and calibration are in App.~\ref{app:qe}
 \label{sec:protocol}
 Scores are written to disk before gold is loaded (gold isolation). All method decisions were made on GUM by
 leave-one-genre-out cross-fitting, with selection rules written down before the results were computed; the
-protocol was amended 14 times, always before the affected numbers existed (App.~\ref{app:protocol}). Confidence intervals
+protocol was amended 15 times, always before the affected numbers existed (App.~\ref{app:protocol}). Confidence intervals
 come from a genre-stratified document bootstrap \citep{efron-tibshirani-1993-introduction} with 1000 resamples; paired
 differences use the same resamples. For the final evaluator, GUM numbers are development (D); GENTLE, LinES test and EWT
 test are re-used tests (R); EWT dev and LinES train+dev are pre-registered one-shot tests (T), with the primary hypothesis
 that the final evaluator beats consensus in the layout condition. \textbf{All baseline numbers, comparisons with
-baselines, the sensitivity test and the flagging analysis (V4) are post hoc (P)}: computed after the one-shot test, without changing the final
+baselines, the sensitivity test, the flagging analysis (V4) and the source ablations are post hoc (P)}: computed after the one-shot test, without changing the final
 evaluator; baselines are fixed or fitted on GUM only.\footnote{Scores are rounded to $10^{-10}$ before ranking so that
 identical segmentations get identical ranks. On GUM, the fused model is fitted leave-one-genre-out but its learned base
 features (probe, tagger, $n$-gram) are not nested; refitting the probe and $n$-gram features nested changes the final

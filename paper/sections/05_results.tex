@@ -76,8 +76,40 @@ two fail on different errors. An unweighted average of the two is best on web te
 genre (genre-mean $\tau = 1.0$), whereas consensus does not (0.47): it rewards the segmenter that agrees with the
 majority, not the one that is right. On flat text the genre-level ranking is noisy for all evaluators (five genres;
 ours 0.53, B5 0.67, consensus 0.60), while the document-level $\tau$ favors ours (0.70 vs.\ 0.52 for consensus).
-SaT-based evaluators slightly overrate the SaT candidate (rank residual $+0.02$ to $+0.03$), a mild form of the
-same-family bias of \citet{deutsch-etal-2022-limitations} (App.~\ref{app:agreement}).
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{2.5pt}
+  \fitbox{\input{tables/sat_main.tex}}
+  \caption{Where the agreement comes from (V1, global $\rho$; post hoc, P). Each fused row is our fusion refit with the
+  frozen recipe on GUM train using only the named sources (``without SaT-12l'': all other sources). SaT-12l prob.\ is
+  the zero-shot SaT model inside our evidence, Platt-calibrated and scored with $\Qt$; B5 is a different SaT model,
+  supervised on UD data. \textbf{Bold}: best in the column and values within 0.01. CIs, single-source ablations and
+  AUROC in App.~\ref{app:satab}.}
+  \label{tab:sat}
+\end{table}
+
+\paragraph{How much of this is SaT?} Our evidence includes SaT-12l, and SaT-3l-sm is one of the evaluated
+segmenters, so the agreement could be inherited from SaT or reflect same-family bias. We refit the fusion with the
+frozen recipe (same objective, folds and items) after removing sources (Table~\ref{tab:sat}). On plain text SaT-12l
+is the most important source: without it agreement drops by $0.120$ [$0.074$, $0.173$] on EWT dev, by 0.08 on GENTLE
+and EWT test (significant), and not on LinES. The evaluator then falls below B5 (EWT dev $-0.085$ [$-0.141$,
+$-0.029$]), to the level of consensus. But the gain is not simply inherited: SaT-12l alone reaches only 0.662 on EWT dev,
+and the other sources together 0.677; only fused do they reach 0.797. Given paragraph breaks, removing SaT-12l costs
+only $0.017$, and the evaluator without it matches B5 (0.834 vs.\ 0.835) and still beats consensus by $+0.209$
+[$+0.139$, $+0.283$], so the pre-registered primary result does not depend on SaT. The course-technique sources add
+little once both neural sources are present (EWT dev $+0.043$ [$-0.005$, $+0.093$]), but on LinES train+dev, whose
+conventions differ from GUM's, they alone are the best of our variants (0.624 vs.\ 0.563 with all sources).
+
+\paragraph{Same-family bias.} SaT evidence does favor its own family a little. Adding it raises the rank residual of
+the SaT candidate by $+0.025$ [$+0.010$, $+0.040$] on EWT dev (B5's residual is $+0.024$), and that of WtP, SaT's
+predecessor, by $+0.029$. SaT evidence corrects many errors of the other segmenters but not the errors SaT shares.
+Among the 136 EWT dev pairs in which the SaT candidate is truly worse than another output, ours still prefers it in
+45\% (38\% without SaT-12l); for Punkt and Stanza this rate falls from 32--39\% to 11--13\% when SaT-12l is added.
+The bias does not drive the headline numbers, though. Scored on the Punkt and Stanza outputs only, SaT evidence helps even
+more ($+0.169$ [$+0.112$, $+0.236$] on EWT dev), and ours stays on par with B5 ($+0.057$, n.s.;
+App.~\ref{app:satab}), in line with the mild same-family bias of \citet{deutsch-etal-2022-limitations}.
 
 Correlation summarizes the whole ranking. Can the same score tell a user which outputs to look at?
 
