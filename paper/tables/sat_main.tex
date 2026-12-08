@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{Flat text} & Paragraphs \\
+\cmidrule(lr){2-6}\cmidrule(l){7-7}
+Evidence & EWT dev & LinES tr+dev & GENTLE & EWT test & LinES test & EWT dev \\
+\midrule
+B5 SaT-12l-sm prob. & 0.762 & \textbf{0.630} & 0.891 & \textbf{0.778} & 0.873 & 0.835 \\
+SaT-12l prob.\ (our source) & 0.662 & 0.509 & 0.784 & 0.706 & 0.857 & 0.737 \\
+\midrule
+Fused: SaT-12l + ModernBERT & 0.755 & 0.529 & 0.896 & \textbf{0.778} & \textbf{0.887} & \textbf{0.858} \\
+Fused: probe + rules + $n$-gram & 0.678 & \textbf{0.624} & 0.837 & 0.660 & \textbf{0.885} & 0.825 \\
+\midrule
+Ours without SaT-12l & 0.677 & 0.589 & 0.825 & 0.709 & 0.849 & 0.834 \\
+Ours (all sources) & \textbf{0.797} & 0.563 & \textbf{0.907} & \textbf{0.787} & 0.873 & \textbf{0.851} \\
+\bottomrule
+\end{tabular}

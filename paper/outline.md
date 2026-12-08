@@ -1,9 +1,20 @@
-# Paper outline (v5.4, 2026-11-20)
+# Paper outline (v5.6, 2026-12-07)
 
 **Structure (since v5):** the final evaluator is the main character; the main text compares it with the evaluators a
 reader would naturally try (heuristics, language models, an off-the-shelf segmenter turned into an evaluator, system
 consensus) and reports, next to agreement with true quality, a **controlled sensitivity test** with a quality-neutral
 control. Our own earlier versions are in the appendix.
+**v5.5 (2026-12-02, amendment 14, post hoc):** a fourth view V4, flagging poor outputs (bottom quarter of true F1):
+AUROC / AUPRC / precision@10%, a review threshold fixed on GUM and applied unchanged to the test splits, plus cheap
+signals (LR-only, entropy, margin), risk-coverage and calibration. Main text: §4 V4 definition, §5 RQ1b subsection with
+Table `tables/flag_main.tex`; full results in App. I (`appendix/I_flagging.tex`, Figure F4). Draft v1 was written from v5.4.
+
+**v5.6 (2026-12-07, amendment 15, post hoc; answers "is it just SaT?"):** source ablations of the fusion (refit with the
+frozen recipe without SaT-12l, ModernBERT, probe, rules or n-gram; SaT-12l alone) and a same-family bias analysis (rank
+residual, undeserved within-document wins, endorsement of exclusive errors, evaluation without the SaT family). Main
+text: §5 RQ1 paragraphs "How much of this is SaT?" and "Same-family bias" with Table `tables/sat_main.tex`; full
+results in App. J (`appendix/J_sat_attribution.tex`); abstract, introduction, discussion, conclusion and limitations
+each get one sentence.
 **v5.2 (fact revision after an external review):** the training objective is stated as implemented; flat text is the
 default reference-free setting and paragraph layout a controlled "structure given" condition; T/R/P status is stated per
 corpus for the final evaluator; the SaT soft-vs-hard claim rests on a controlled comparison; claims are worded to what

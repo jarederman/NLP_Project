@@ -16,7 +16,7 @@
 - `src/quality_agreement.py`：跨文档质量一致性（主指标：全局 Spearman；按 |ΔGold F1| 分档的配对准确率）。
 - `src/boundary_probe.py`、`src/boundary_probe_eval.py`、`src/layout_data.py`：`[MASK]` 隐状态探针、插入似然比与版面控制变量（修订 3）。
 - `src/ewt_test.py`：冻结方法的 EWT 一次性测试（修订 4）。
-- `paper/main.tex`、`paper/references.bib`：论文草稿（ACL 格式，英文；2026-11-21 起取代已删除的中文草稿 `paper/draft.md`）；`paper/outline.md`：提纲；`paper/figures/make_figures.py`、`make_tables.py` 从结果文件生成图和附录表。
+- `paper/main.tex`、`paper/sections/`（正文各节）、`paper/appendix/`（附录 A–H）、`paper/references.bib`：论文草稿（ACL 格式，英文；2026-11-21 起取代已删除的中文草稿 `paper/draft.md`）；`python3 paper/make_overleaf_zip.py` 生成可直接上传 Overleaf 的 `paper/overleaf_upload.zip`；`paper/outline.md`：提纲；`paper/figures/make_figures.py`、`make_tables.py` 从结果文件生成图和附录表。
 - `tests/`：不依赖 GPU 的数据契约与 selection-metric 单元测试。
 - `results/`：正式输出；`logs/`：Slurm stdout/stderr。
 
@@ -604,6 +604,51 @@ B6 共识、B7 DocAgree；带版式时基线也看到段落边界。核对：由
 - **核实后不改的**：两种共识定义是按预注册设计的（真实系统条目用 M0，扰动候选用空隙级）；SaT 的 fp32 / fp16 差异可以忽略
   （|Δp| 平均 3×10⁻⁶，B4/B5 的 ρ 变化 ≤ 0.0001）；句长先验的 200 词上限从未作用于 Gold（最长 122 词）。
 - 提纲更新为 v5.4（正文数字只有 B9 变了；§4.4 写明 GUM 交叉拟合不是嵌套的，并给出实测大小）。
+
+**修订 14：把分数当作质量估计信号——超出相关系数的评估（事后分析 P；用户要求）**（预注册在写代码之前提交；`src/a14_qe.py`；
+CPU 作业 25474824，18 分钟；完整结果 `results/a14/summary.md`，逐条目分数 `results/a14/item_scores.npz`）。
+用户方案里的“LR”按我们的评分理解（最终评估器本身就是对证据特征的 logistic 回归）；另加狭义的似然比信号 **LR-only**
+（只用 BERT 的 12 维插入似然比特征，在 GUM 上拟合，+ Q̃_end），以及文档级的**熵**（我们的边界概率的平均二元熵；另一版只算四个系统有分歧的空隙）
+和 **margin**（文档内第一与第二名分数之差）。低质量 = 真实 F1 处在该语料条目的最低 25%。
+完整性核对：重算的我们与 B1–B9 的全局 Spearman 与修订 13 完全一致（最大差 0）。
+
+- **E3 找出低质量条目（无换行，AUROC）**：我们 EWT dev 0.894、EWT test 0.882、GENTLE 0.956、LinES test 0.996、LinES train+dev 0.782；
+  B5 SaT 概率 0.873 / 0.876 / 0.967 / 0.988 / 0.827（我们 − B5 都不显著，GUM 上 B5 被污染）；共识 0.825 / 0.841 / 0.866 / 0.955 / 0.768
+  （EWT dev 我们 − 共识 +0.069 [+0.025, +0.114]）。分数最低的 10% 中低质量的比例：EWT dev 0.90、EWT test 0.99、GENTLE 0.90（随机 0.25–0.32）。
+- **似然比本身不是关键**：LR-only 与不做比值的 B3 遮蔽 LM 相当（EWT dev 0.736 vs 0.730，EWT test 0.752 vs 0.762）；GPT-2 似然接近随机（0.61）。
+- **E5 人工审阅阈值迁移**：在 GUM 上定质量线（F1 ≤ 0.911）和使 80% 低质量条目被送审的阈值，原样用到 EWT test：送审 39%，拦下 81% 的低质量条目
+  （精确率 0.87）；EWT dev 35% → 79%；在 EWT dev 上定阈值用到 EWT test：36% → 80%。LinES 上失败（每份只有 6 个条目低于 GUM 的线，拦下 3 个和 2 个）。
+  目标 90% 时 EWT dev 的阈值退化为“全部送审”：352 个低质量条目中有 37 个得到满分。
+- **E7 廉价置信度**：熵作为质量信号弱（EWT dev AUROC 0.70），margin 方向相反（0.32：第一与第二名差距大说明有系统失败，文档难）。
+- **E4 risk–coverage**：没有一种置信度稳定地降低我们文档内排序的风险。争议空隙熵在 GUM、GENTLE、LinES train+dev 上显著降低 AURC，
+  在 EWT dev 上反而升高（+0.077 [+0.040, +0.105]）：102/318 篇文档没有争议空隙，其中 13 篇的候选只在没有空白的位置不同，
+  任何基于空隙的评估器都给它们相同的分数。
+- **E6 校准**：作为 F1 的估计，条目级 ECE 0.03–0.07（留出语料），区间均值单调（LinES train+dev ρ = 0.77 除外），最低的区间高估质量
+  （EWT dev 最低一档平均分 0.64，真实 F1 0.39）；空隙级 ECE ≤ 0.007。
+- **E8 互补性**：在 GUM 上拟合 logistic 组合，我们 + 熵在 EWT test 上 AUROC +0.021 [+0.008, +0.034]、EWT dev +0.014 [+0.002, +0.027]，
+  GENTLE、LinES 上没有提升；加全部新信号 EWT test +0.029。结论：我们的分数已覆盖主要信号，只在网页文本上有小幅补充。
+- 论文：§4 增加 V4（找出低质量输出），§5 新增 RQ1b 小节和表 `tables/flag_main.tex`，附录 I（`paper/appendix/I_flagging.tex`，
+  图 F4 `figures/f4_flagging.pdf`）；摘要、引言、结论各加一句。提纲更新为 v5.5。
+
+**修订 15：SaT 的贡献归因与同族偏差（事后分析 P；用户要求，回应“评估器好是因为设计，还是继承了 SaT？”）**（预注册在写代码之前提交；
+`src/a15_sat.py`；CPU 作业 25952255，11 分钟；完整结果 `results/a15/summary.md`，逐空隙概率 `results/a15/evidence.npz` 不进 git，
+可用 `--stage fit` 重新生成）。做法：用冻结的配方（BCE 热启动 + 质量目标；GUM 留一领域，其余语料用全部 GUM train 的模型；同一条目、同一 Q̃_end）
+重训融合层，分别删掉 SaT-12l、ModernBERT、探针、规则、n-gram，或只保留部分来源；另加“SaT-12l 概率”（我们证据里的那个 SaT 模型，Platt + Q̃_end；
+注意 B5 是另一个模型 SaT-12l-sm）。完整重训与冻结证据逐空隙最大差 7.6e-7，全局 Spearman 与修订 13 完全一致。第一次提交（作业 25951483）单进程
+太慢，在任何结果之前取消，改为并行重训。
+
+- **无换行时 SaT-12l 是最重要的来源**：去掉它 EWT dev ρ 0.797 → 0.677（−0.120 [−0.173, −0.074]），GENTLE −0.082、EWT test −0.079（显著），
+  LinES 不显著；去掉后低于 B5（EWT dev −0.085 [−0.141, −0.029]），与共识持平（+0.021，n.s.）。标准化系数 SaT 1.91 > ModernBERT 1.22 > 探针 1.02。
+- **但不是简单继承**：SaT-12l 单独只有 0.662（EWT dev），其余来源合起来 0.677，融合后才到 0.797。SaT-12l 单独用我们的训练目标反而更差（−0.061）。
+- **带版式时不依赖 SaT**：去掉 SaT 只差 0.017（0.834 vs 0.851），与 B5 持平（0.835），比共识高 +0.209 [+0.139, +0.283]——预注册的主假设不依赖 SaT。
+- **课程方法来源**：在两个神经来源都在时边际贡献小（完整 − 只有 SaT+ModernBERT：EWT dev +0.043 [−0.005, +0.093]；单独删掉探针 / 规则 / n-gram 各自 ≤ 0.012）；
+  但在约定不同的 LinES train+dev 上，只用探针 + 规则 + n-gram 是所有变体里最好的（0.624 vs 完整 0.563）。
+- **同族偏差存在但小**：加入 SaT 证据使 SaT-3l-sm 的秩残差 +0.025 [+0.010, +0.040]（WtP +0.029），所有语料同号。在 SaT-3l-sm 真实更差的 136 个文档内配对中，
+  完整评估器仍有 45% 偏向它（无 SaT 38%）；而 Punkt / Stanza 的同一比例从 32–39% 降到 11–13%（双重差分 +0.31 [+0.21, +0.42]）。
+  独占错误认可度的双重差分 +0.13 [+0.04, +0.22]；SaT-12l 自己犯了 SaT-3l-sm 33% 的错误，Punkt 只有 18%。即：SaT 证据纠正了别的系统的错误，留下了同族共有的错误。
+- **偏差不驱动主结果**：只在 Punkt + Stanza 的输出上评价，SaT 证据的贡献更大（EWT dev +0.169 [+0.112, +0.236]），完整评估器与 B5 仍不显著不同（+0.057）。
+- 论文：§5 RQ1 增加“How much of this is SaT?”和“Same-family bias”两段及表 `tables/sat_main.tex`；附录 J（`paper/appendix/J_sat_attribution.tex`）；
+  摘要、引言、讨论、结论、局限各补一句；修订次数改为 15。提纲 v5.6。
 
 ## GitHub 持续同步
 

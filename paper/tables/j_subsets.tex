@@ -1,0 +1,32 @@
+\begin{tabular}{lcccccc}
+\toprule
+Evaluator & EWT dev (T) & LinES tr+dev (T) & GENTLE (R) & EWT test (R) & LinES test (R) & GUM (D) \\
+\midrule
+\multicolumn{7}{l}{\emph{All four segmenters}} \\
+\quad Ours & \textbf{0.797} & 0.563 & \textbf{0.907} & \textbf{0.787} & 0.873 & 0.903 \\
+\quad Ours $-$ SaT & 0.677 & 0.589 & 0.825 & 0.709 & 0.849 & 0.801 \\
+\quad Ours $-$ SaT $-$ MB & 0.678 & \textbf{0.624} & 0.837 & 0.660 & \textbf{0.885} & 0.720 \\
+\quad SaT-12l prob. & 0.662 & 0.509 & 0.784 & 0.706 & 0.857 & 0.751 \\
+\quad B5 SaT-12l-sm prob. & 0.762 & \textbf{0.630} & 0.891 & \textbf{0.778} & 0.873 & \textbf{0.936} \\
+\quad B6 consensus & 0.657 & 0.468 & 0.830 & 0.657 & 0.861 & 0.733 \\
+\quad Ours $-$ B5 & \shortstack{+0.035\\{\tiny[$-$0.014, +0.088]}} & \shortstack{$-$0.066\\{\tiny[$-$0.236, +0.095]}} & \shortstack{+0.015\\{\tiny[$-$0.035, +0.064]}} & \shortstack{+0.010\\{\tiny[$-$0.058, +0.073]}} & \shortstack{$-$0.000\\{\tiny[$-$0.084, +0.048]}} & \shortstack{$-$0.033\\{\tiny[$-$0.050, $-$0.018]}} \\[2pt]
+\midrule
+\multicolumn{7}{l}{\emph{Without SaT-3l-sm (Punkt, Stanza, WtP)}} \\
+\quad Ours & \textbf{0.804} & 0.602 & \textbf{0.908} & \textbf{0.808} & 0.873 & 0.914 \\
+\quad Ours $-$ SaT & 0.688 & 0.630 & 0.838 & 0.729 & 0.848 & 0.817 \\
+\quad Ours $-$ SaT $-$ MB & 0.694 & \textbf{0.678} & 0.837 & 0.690 & \textbf{0.889} & 0.753 \\
+\quad SaT-12l prob. & 0.683 & 0.521 & 0.801 & 0.728 & \textbf{0.880} & 0.774 \\
+\quad B5 SaT-12l-sm prob. & 0.768 & 0.666 & 0.894 & 0.797 & \textbf{0.882} & \textbf{0.947} \\
+\quad B6 consensus & 0.681 & 0.581 & 0.848 & 0.700 & 0.858 & 0.831 \\
+\quad Ours $-$ B5 & \shortstack{+0.036\\{\tiny[$-$0.017, +0.085]}} & \shortstack{$-$0.065\\{\tiny[$-$0.195, +0.061]}} & \shortstack{+0.014\\{\tiny[$-$0.034, +0.078]}} & \shortstack{+0.011\\{\tiny[$-$0.052, +0.069]}} & \shortstack{$-$0.009\\{\tiny[$-$0.118, +0.043]}} & \shortstack{$-$0.033\\{\tiny[$-$0.048, $-$0.020]}} \\[2pt]
+\midrule
+\multicolumn{7}{l}{\emph{Without the SaT family (Punkt, Stanza)}} \\
+\quad Ours & \textbf{0.777} & 0.502 & \textbf{0.936} & \textbf{0.792} & 0.820 & 0.898 \\
+\quad Ours $-$ SaT & 0.608 & 0.580 & 0.820 & 0.657 & 0.783 & 0.760 \\
+\quad Ours $-$ SaT $-$ MB & 0.622 & \textbf{0.634} & 0.820 & 0.624 & \textbf{0.866} & 0.672 \\
+\quad SaT-12l prob. & 0.640 & 0.584 & 0.809 & 0.711 & \textbf{0.870} & 0.764 \\
+\quad B5 SaT-12l-sm prob. & 0.720 & 0.588 & 0.867 & 0.753 & 0.830 & \textbf{0.936} \\
+\quad B6 consensus & 0.623 & 0.467 & 0.859 & 0.663 & \textbf{0.871} & 0.792 \\
+\quad Ours $-$ B5 & \shortstack{+0.057\\{\tiny[$-$0.012, +0.125]}} & \shortstack{$-$0.086\\{\tiny[$-$0.314, +0.137]}} & \shortstack{+0.069\\{\tiny[$-$0.021, +0.190]}} & \shortstack{+0.039\\{\tiny[$-$0.033, +0.109]}} & \shortstack{$-$0.011\\{\tiny[$-$0.138, +0.116]}} & \shortstack{$-$0.038\\{\tiny[$-$0.060, $-$0.021]}} \\[2pt]
+\bottomrule
+\end{tabular}
